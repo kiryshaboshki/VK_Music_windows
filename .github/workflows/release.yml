@@ -21,16 +21,12 @@ jobs:
         with:
           dotnet-version: '9.0.x'
 
-      - name: Publish self-contained win-x64
-        run: dotnet publish src/VkMusic.Desktop/VkMusic.Desktop.csproj -c Release -r win-x64 --self-contained true -o Publish/VK_Music_win64
-
-      - name: Create ZIP archive
-        shell: pwsh
-        run: Compress-Archive -Path "Publish/VK_Music_win64/*" -DestinationPath "Publish/VK_Music_win64.zip" -CompressionLevel Optimal
+      - name: Publish single-file win-x64
+        run: dotnet publish src/VkMusic.Desktop/VkMusic.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o Publish/SingleFile
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: Publish/VK_Music_win64.zip
+          files: "Publish/SingleFile/VK Music.exe"
           generate_release_notes: true
