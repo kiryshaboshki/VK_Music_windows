@@ -1,9 +1,9 @@
+using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
-using Newtonsoft.Json.Linq;
 using VkMusic.Core.Models;
 using VkMusic.Core.Services;
 
@@ -11,14 +11,16 @@ namespace VkMusic.Desktop.Views;
 
 public partial class LoginWindow : Window
 {
-    private const string VkIdQrUrl =
-        "https://id.vk.ru/qr_auth?scheme=vkcom_dark&app_id=7913379&origin=https%3A%2F%2Fvk.ru";
+    private const string VkOAuthUrl =
+        "https://oauth.vk.com/authorize?client_id=6287487&scope=audio,offline,status&redirect_uri=https://oauth.vk.com/blank.html&display=page&response_type=token&revoke=1";
 
     private readonly VkMusicService _vkService;
     private readonly SecureTokenStore _tokenStore;
-    private WebView2? _qrWebView;
+    private readonly DispatcherTimer _clipboardTimer;
+    private WebView2? _embeddedWebView;
     private TaskCompletionSource<string>? _twoFactorTcs;
     private bool _loginInProgress;
+    private string _lastCheckedClipboard = string.Empty;
 
     public LoginWindow(VkMusicService vkService, SecureTokenStore tokenStore)
     {
@@ -26,7 +28,10 @@ public partial class LoginWindow : Window
         _tokenStore = tokenStore;
         InitializeComponent();
         LoadSavedAccounts();
-        Loaded += (_, _) => _ = StartQrWebViewAsync();
+
+        _clipboardTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _clipboardTimer.Tick += (_, _) => CheckClipboardForToken();
+        Activated += (_, _) => CheckClipboardForToken();
     }
 
     private void LoadSavedAccounts()
@@ -42,48 +47,95 @@ public partial class LoginWindow : Window
     private void AuthTab_Checked(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        QrPanel.Visibility = TabQr.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        BrowserPanel.Visibility = TabBrowser.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PasswordPanel.Visibility = TabPass.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         TokenPanel.Visibility = TabToken.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         StatusText.Text = string.Empty;
 
-        if (TabQr.IsChecked == true)
-            _ = StartQrWebViewAsync();
-        else
-            DisposeQrWebView();
+        if (TabBrowser.IsChecked != true)
+        {
+            _clipboardTimer.Stop();
+            DisposeEmbeddedWebView();
+        }
     }
 
-    private async Task StartQrWebViewAsync()
+    private void OpenSystemBrowser_Click(object sender, RoutedEventArgs e)
     {
-        DisposeQrWebView();
-        QrStatusText.Text = "Загрузка официального QR-кода VK ID...";
         StatusText.Text = string.Empty;
-
         try
         {
-            _qrWebView = new WebView2();
-            QrWebViewHost.Content = _qrWebView;
-
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "VkMusic", "WebViewQr");
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
-            await _qrWebView.EnsureCoreWebView2Async(env);
-
-            _qrWebView.CoreWebView2.WebResourceResponseReceived += CoreWebView2_WebResourceResponseReceived;
-            _qrWebView.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
-            _qrWebView.Source = new Uri(VkIdQrUrl);
-            QrStatusText.Text = "Отсканируй QR-код в приложении VK и нажми «Подтвердить»";
+            _lastCheckedClipboard = SafeGetClipboardText();
+            Process.Start(new ProcessStartInfo(VkOAuthUrl) { UseShellExecute = true });
+            ClipboardWaitText.Visibility = Visibility.Visible;
+            _clipboardTimer.Start();
         }
         catch (Exception ex)
         {
-            DisposeQrWebView();
-            QrStatusText.Text = "WebView2 недоступен.";
-            StatusText.Text = $"Не удалось загрузить QR-окно: {ex.Message}";
+            StatusText.Text = $"Не удалось открыть браузер: {ex.Message}";
         }
     }
 
-    private async void CoreWebView2_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    private async void CheckClipboardForToken()
+    {
+        if (_loginInProgress || !_clipboardTimer.IsEnabled)
+            return;
+
+        var text = SafeGetClipboardText();
+        if (string.IsNullOrWhiteSpace(text) || text == _lastCheckedClipboard)
+            return;
+
+        _lastCheckedClipboard = text;
+        if (text.Contains("access_token=", StringComparison.OrdinalIgnoreCase))
+        {
+            _loginInProgress = true;
+            _clipboardTimer.Stop();
+            await TryLoginAsync(() => _vkService.LoginWithTokenAsync(text));
+        }
+    }
+
+    private static string SafeGetClipboardText()
+    {
+        try
+        {
+            return System.Windows.Clipboard.ContainsText()
+                ? System.Windows.Clipboard.GetText().Trim()
+                : string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private async void OpenEmbeddedBrowser_Click(object sender, RoutedEventArgs e)
+    {
+        StatusText.Text = string.Empty;
+        _clipboardTimer.Stop();
+        SystemBrowserPanel.Visibility = Visibility.Collapsed;
+        EmbeddedBrowserPanel.Visibility = Visibility.Visible;
+
+        try
+        {
+            _embeddedWebView = new WebView2();
+            EmbeddedWebViewHost.Content = _embeddedWebView;
+
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "VkMusic", "WebViewAuth");
+            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            await _embeddedWebView.EnsureCoreWebView2Async(env);
+
+            _embeddedWebView.CoreWebView2.NavigationStarting += Embedded_NavigationStarting;
+            _embeddedWebView.Source = new Uri(VkOAuthUrl);
+        }
+        catch (Exception ex)
+        {
+            BackFromEmbedded_Click(sender, e);
+            StatusText.Text = $"Не удалось запустить встроенный браузер: {ex.Message}";
+        }
+    }
+
+    private async void Embedded_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (_loginInProgress) return;
         if (e.Uri.Contains("access_token=", StringComparison.OrdinalIgnoreCase))
@@ -93,63 +145,38 @@ public partial class LoginWindow : Window
             var uri = e.Uri;
             await Dispatcher.InvokeAsync(async () =>
             {
-                DisposeQrWebView();
+                DisposeEmbeddedWebView();
                 await TryLoginAsync(() => _vkService.LoginWithTokenAsync(uri));
             });
         }
     }
 
-    private async void CoreWebView2_WebResourceResponseReceived(object? sender, CoreWebView2WebResourceResponseReceivedEventArgs e)
+    private void BackFromEmbedded_Click(object sender, RoutedEventArgs e)
     {
-        if (_loginInProgress) return;
-        var url = e.Request.Uri;
-        if (!url.Contains("connect_code_auth", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        try
-        {
-            using var stream = await e.Response.GetContentAsync();
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            var json = await reader.ReadToEndAsync();
-            var jo = JObject.Parse(json);
-            var accessToken = jo["data"]?["access_token"]?.ToString();
-            if (!string.IsNullOrEmpty(accessToken))
-            {
-                _loginInProgress = true;
-                await Dispatcher.InvokeAsync(async () =>
-                {
-                    DisposeQrWebView();
-                    await TryLoginAsync(() => _vkService.LoginWithTokenAsync(accessToken));
-                });
-            }
-        }
-        catch
-        {
-            // Ignore non-JSON or incomplete responses
-        }
+        DisposeEmbeddedWebView();
+        EmbeddedBrowserPanel.Visibility = Visibility.Collapsed;
+        SystemBrowserPanel.Visibility = Visibility.Visible;
     }
 
-    private void DisposeQrWebView()
+    private void DisposeEmbeddedWebView()
     {
-        if (_qrWebView is null) return;
+        if (_embeddedWebView is null) return;
         try
         {
-            if (_qrWebView.CoreWebView2 is not null)
-            {
-                _qrWebView.CoreWebView2.WebResourceResponseReceived -= CoreWebView2_WebResourceResponseReceived;
-                _qrWebView.CoreWebView2.NavigationStarting -= CoreWebView2_NavigationStarting;
-            }
-            QrWebViewHost.Content = null;
-            _qrWebView.Dispose();
+            if (_embeddedWebView.CoreWebView2 is not null)
+                _embeddedWebView.CoreWebView2.NavigationStarting -= Embedded_NavigationStarting;
+            EmbeddedWebViewHost.Content = null;
+            _embeddedWebView.Dispose();
         }
         catch { }
-        _qrWebView = null;
+        _embeddedWebView = null;
     }
 
     private async void SavedAccountLogin_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not AccountInfo account) return;
-        DisposeQrWebView();
+        _clipboardTimer.Stop();
+        DisposeEmbeddedWebView();
         await TryLoginAsync(() => _vkService.LoginWithAccountAsync(account));
     }
 
@@ -218,7 +245,8 @@ public partial class LoginWindow : Window
         try
         {
             await loginAction();
-            DisposeQrWebView();
+            _clipboardTimer.Stop();
+            DisposeEmbeddedWebView();
             DialogResult = true;
             Close();
         }
@@ -233,7 +261,8 @@ public partial class LoginWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        DisposeQrWebView();
+        _clipboardTimer.Stop();
+        DisposeEmbeddedWebView();
         _twoFactorTcs?.TrySetCanceled();
         base.OnClosed(e);
     }

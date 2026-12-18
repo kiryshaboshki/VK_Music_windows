@@ -64,7 +64,7 @@
             </Grid.RowDefinitions>
 
             <UniformGrid Columns="3" Margin="0,0,0,12">
-                <RadioButton x:Name="TabQr" Content="QR-код" Style="{StaticResource NavButton}"
+                <RadioButton x:Name="TabBrowser" Content="🌐 Браузер" Style="{StaticResource NavButton}"
                              IsChecked="True" Margin="0,0,4,0" Checked="AuthTab_Checked" />
                 <RadioButton x:Name="TabPass" Content="Логин и пароль" Style="{StaticResource NavButton}"
                              Margin="2,0,2,0" Checked="AuthTab_Checked" />
@@ -72,19 +72,43 @@
                              Margin="4,0,0,0" Checked="AuthTab_Checked" />
             </UniformGrid>
 
-            <!-- QR Panel (Official VK ID QR via transient WebView2) -->
-            <Border x:Name="QrPanel" Grid.Row="1" Background="#161922" CornerRadius="12" Padding="10"
+            <!-- Browser Panel -->
+            <Border x:Name="BrowserPanel" Grid.Row="1" Background="#161922" CornerRadius="12" Padding="18"
                     BorderBrush="#2A3040" BorderThickness="1">
                 <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Border CornerRadius="10" ClipToBounds="True" Background="#0D0F14">
-                        <ContentControl x:Name="QrWebViewHost" />
-                    </Border>
-                    <TextBlock x:Name="QrStatusText" Grid.Row="1" Text="Загрузка официального QR-кода VK ID..."
-                               FontSize="12" Foreground="#60A5FA" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    <!-- Step-by-step system browser flow -->
+                    <StackPanel x:Name="SystemBrowserPanel" VerticalAlignment="Center">
+                        <TextBlock Text="Вход через твой обычный браузер" FontSize="15" FontWeight="Bold"
+                                   HorizontalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBlock Text="1. Нажми кнопку ниже — откроется твой браузер с входом VK.&#x0a;2. Войди там как удобно (по QR-коду или паролю) и нажми «Разрешить».&#x0a;3. Когда откроется пустая страница — скопируй ссылку из адресной строки (Ctrl+L, затем Ctrl+C) и вернись сюда."
+                                   FontSize="12.5" LineHeight="20" Foreground="#D1D5DB" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+                        <Button Content="🌐 Открыть вход VK в моём браузере" Style="{StaticResource AccentButton}"
+                                Height="42" Margin="0,0,0,10" Click="OpenSystemBrowser_Click" />
+
+                        <TextBlock x:Name="ClipboardWaitText" Text="Ожидаю скопированную ссылку в буфере обмена..."
+                                   FontSize="12" Foreground="#60A5FA" HorizontalAlignment="Center"
+                                   Margin="0,0,0,14" Visibility="Collapsed" />
+
+                        <Separator Background="#2A3040" Margin="0,6,0,14" />
+
+                        <Button Content="Открыть во встроенном окне (без копирования)"
+                                Style="{StaticResource FlatButton}" Background="#242938" Padding="12,9"
+                                Click="OpenEmbeddedBrowser_Click" />
+                    </StackPanel>
+
+                    <!-- Embedded WebView2 Panel (only when requested) -->
+                    <Grid x:Name="EmbeddedBrowserPanel" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Button Content="← Назад" Style="{StaticResource FlatButton}" HorizontalAlignment="Left"
+                                Margin="0,0,0,6" Click="BackFromEmbedded_Click" />
+                        <Border Grid.Row="1" CornerRadius="10" ClipToBounds="True" Background="#0D0F14">
+                            <ContentControl x:Name="EmbeddedWebViewHost" />
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
 
