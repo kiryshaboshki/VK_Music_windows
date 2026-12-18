@@ -276,9 +276,34 @@ public sealed class VkMusicService
         if (!string.IsNullOrEmpty(accessKey))
             parameters.Add("access_key", accessKey);
 
-        var json = await _invoke.InvokeAsync("audio.get", parameters);
+        var json = await InvokeWithRetryAsync("audio.get", parameters);
         var isOwn = CurrentAccount is not null && ownerId == CurrentAccount.UserId;
         return ParseTrackList(json, defaultIsAdded: isOwn);
+    }
+
+    public async Task<List<Track>> GetAllPlaylistTracksAsync(
+        long ownerId,
+        long playlistId,
+        string? accessKey = null,
+        CancellationToken ct = default)
+    {
+        var all = new List<Track>();
+        int offset = 0;
+        const int pageSize = 100;
+
+        while (!ct.IsCancellationRequested)
+        {
+            var batch = await GetPlaylistTracksAsync(ownerId, playlistId, accessKey, pageSize, offset);
+            if (batch.Count == 0)
+                break;
+
+            all.AddRange(batch);
+            if (batch.Count < pageSize)
+                break;
+
+            offset += batch.Count;
+        }
+        return all;
     }
 
     public async Task<List<Track>> SearchAudioAsync(string query, int count = 60, int offset = 0)

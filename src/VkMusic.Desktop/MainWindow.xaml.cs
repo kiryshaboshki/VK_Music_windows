@@ -794,7 +794,8 @@ public partial class MainWindow : Window
     {
         if (_openedPlaylist is null || _currentSourceTracks.Count == 0) return;
 
-        var playlistTitle = _openedPlaylist.Title;
+        var playlist = _openedPlaylist;
+        var playlistTitle = playlist.Title;
         var targetFolder = PickDownloadFolderIfNeeded();
         if (targetFolder is null) return;
 
@@ -807,12 +808,17 @@ public partial class MainWindow : Window
         DownloadPlaylistBtn.IsEnabled = false;
         DownloadPauseBtn.Content = "⏸ Пауза";
         DownloadProgressBar.Value = 0;
-        DownloadStatusText.Text = $"Подготовка «{playlistTitle}»...";
+        DownloadStatusText.Text = $"Загрузка полного списка треков «{playlistTitle}»...";
         DownloadBar.Visibility = Visibility.Visible;
 
         try
         {
-            var tracksSnapshot = _currentSourceTracks.ToList();
+            var tracksSnapshot = playlist.OwnerId > 0 || playlist.OwnerId < -1
+                ? await _vk.GetAllPlaylistTracksAsync(playlist.OwnerId, playlist.Id, playlist.AccessKey, ct)
+                : _currentSourceTracks.ToList();
+            if (tracksSnapshot.Count == 0)
+                tracksSnapshot = _currentSourceTracks.ToList();
+
             var count = await _cache.DownloadPlaylistAsync(
                 playlistTitle,
                 tracksSnapshot,
