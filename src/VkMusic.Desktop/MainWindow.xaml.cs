@@ -794,6 +794,7 @@ public partial class MainWindow : Window
     {
         if (_openedPlaylist is null || _currentSourceTracks.Count == 0) return;
 
+        var playlistTitle = _openedPlaylist.Title;
         var targetFolder = PickDownloadFolderIfNeeded();
         if (targetFolder is null) return;
 
@@ -806,32 +807,32 @@ public partial class MainWindow : Window
         DownloadPlaylistBtn.IsEnabled = false;
         DownloadPauseBtn.Content = "⏸ Пауза";
         DownloadProgressBar.Value = 0;
-        DownloadStatusText.Text = $"Подготовка «{_openedPlaylist.Title}»...";
+        DownloadStatusText.Text = $"Подготовка «{playlistTitle}»...";
         DownloadBar.Visibility = Visibility.Visible;
 
         try
         {
             var tracksSnapshot = _currentSourceTracks.ToList();
             var count = await _cache.DownloadPlaylistAsync(
-                _openedPlaylist.Title,
+                playlistTitle,
                 tracksSnapshot,
                 targetFolder,
                 t => _vk.RefreshTrackUrlAsync(t),
                 (done, total, currentName) => Dispatcher.Invoke(() =>
                 {
                     DownloadProgressBar.Value = total > 0 ? done * 100.0 / total : 0;
-                    DownloadStatusText.Text = $"Скачивание «{_openedPlaylist.Title}» ({done}/{total}): {currentName}";
+                    DownloadStatusText.Text = $"Скачивание «{playlistTitle}» ({done}/{total}): {currentName}";
                 }),
                 WaitIfDownloadPausedAsync,
                 ct);
 
             foreach (var vm in _displayedTracks)
                 vm.IsDownloaded = true;
-            ShowGamingToast("💾", "Плейлист скачан", $"{_openedPlaylist.Title} ({count} треков)");
+            ShowGamingToast("💾", "Плейлист скачан", $"{playlistTitle} ({count} треков)");
         }
         catch (OperationCanceledException)
         {
-            ShowGamingToast("✕", "Скачивание отменено", _openedPlaylist.Title);
+            ShowGamingToast("✕", "Скачивание отменено", playlistTitle);
         }
         catch (Exception ex)
         {
