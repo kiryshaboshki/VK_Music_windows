@@ -1,0 +1,597 @@
+<Window x:Class="VkMusic.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VK Music"
+        Icon="/Assets/app.ico"
+        Width="1120" Height="740"
+        MinWidth="860" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="DynamicAccentBrush" Color="#3B82F6" />
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="86" />
+        </Grid.RowDefinitions>
+
+        <!-- Body: Sidebar + Content -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="228" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar -->
+            <Border Grid.Column="0" Background="{DynamicResource BgSecondaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Logo + User -->
+                    <StackPanel Grid.Row="0" Margin="16,18,16,14">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource DynamicAccentBrush}">
+                                <TextBlock Text="♫" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="VK Music" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource BgCardBrush}" CornerRadius="10" Padding="10,8" Margin="0,14,0,0"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="UserNameText" Text="Пользователь" FontSize="12.5" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="UserStatusText" Text="Подключено" FontSize="11" Foreground="#34D399" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="⇄" ToolTip="Сменить аккаунт"
+                                        Style="{StaticResource FlatButton}" Padding="7,4"
+                                        Click="SwitchAccount_Click" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Nav Links -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <RadioButton x:Name="NavMyMusic" Content="🎵  Моя музыка" Style="{StaticResource NavButton}"
+                                         IsChecked="True" Tag="MyMusic" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavPlaylists" Content="📁  Плейлисты" Style="{StaticResource NavButton}"
+                                         Tag="Playlists" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavDownloaded" Content="💾  Скачанные" Style="{StaticResource NavButton}"
+                                         Tag="Downloaded" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavRecs" Content="✨  Рекомендации" Style="{StaticResource NavButton}"
+                                         Tag="Recommendations" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavMix" Content="⚡  Микс дня" Style="{StaticResource NavButton}"
+                                         Tag="Mix" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavSearch" Content="🔍  Поиск" Style="{StaticResource NavButton}"
+                                         Tag="Search" Checked="Nav_Checked" />
+
+                            <Separator Background="#1F2430" Margin="14,10" />
+
+                            <RadioButton x:Name="NavQueue" Content="📃  Очередь" Style="{StaticResource NavButton}"
+                                         Tag="Queue" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavLyrics" Content="🎤  Текст песни" Style="{StaticResource NavButton}"
+                                         Tag="Lyrics" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavEq" Content="🎚  Эквалайзер" Style="{StaticResource NavButton}"
+                                         Tag="Equalizer" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavStats" Content="📊  Статистика" Style="{StaticResource NavButton}"
+                                         Tag="Stats" Checked="Nav_Checked" />
+                            <RadioButton x:Name="NavSettings" Content="⚙  Настройки" Style="{StaticResource NavButton}"
+                                         Tag="Settings" Checked="Nav_Checked" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- RAM & Gaming Status -->
+                    <Border Grid.Row="2" Margin="12,8,12,12" Padding="10,8" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <TextBlock x:Name="RamUsageText" Text="ОЗУ: ~45 МБ" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="GameModeBadge" Text="Игровой режим: ВКЛ" FontSize="11" Foreground="#60A5FA" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Main Content -->
+            <Grid Grid.Column="1" Margin="20,16,20,10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BackPlaylistBtn" Content="←" Style="{StaticResource FlatButton}"
+                                Visibility="Collapsed" Margin="0,0,8,0" Click="BackPlaylist_Click" />
+                        <TextBlock x:Name="SectionTitle" Text="Моя музыка" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="CreatePlaylistBtn" Content="+ Новый плейлист" Style="{StaticResource FlatButton}"
+                                Background="{DynamicResource BgCardBrush}" Margin="0,0,8,0" Visibility="Collapsed"
+                                Click="CreatePlaylist_Click" />
+                        <Button x:Name="DownloadPlaylistBtn" Content="⬇ Скачать плейлист" Style="{StaticResource FlatButton}"
+                                Background="{DynamicResource BgCardBrush}" Margin="0,0,8,0" Visibility="Collapsed"
+                                Click="DownloadPlaylist_Click" />
+                        <TextBox x:Name="LocalFilterBox" Style="{StaticResource ModernTextBox}" Width="155"
+                                 Margin="0,0,8,0" Tag="Фильтр в списке…" TextChanged="LocalFilterBox_TextChanged"
+                                 ToolTip="Мгновенный фильтр по текущему списку (0 мс)" />
+                        <TextBox x:Name="SearchBox" Style="{StaticResource ModernTextBox}" Width="200"
+                                 Margin="0,0,8,0" Tag="Поиск в VK…" KeyDown="SearchBox_KeyDown"
+                                 ToolTip="Глобальный поиск в VK (Enter)" />
+                        <Button Content="Искать" Style="{StaticResource FlatButton}" Background="{DynamicResource BgCardBrush}"
+                                Margin="0,0,8,0" Click="SearchBtn_Click" />
+                        <Button Content="↻" Style="{StaticResource FlatButton}" Background="{DynamicResource BgCardBrush}"
+                                ToolTip="Обновить" Margin="0,0,8,0" Click="RefreshBtn_Click" />
+                        <Button Content="▶ Перемешать" Style="{StaticResource AccentButton}"
+                                Padding="12,7" Click="PlayAllShuffled_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Views Container -->
+                <Grid Grid.Row="1">
+                    <!-- Loading / Error Banner -->
+                    <TextBlock x:Name="ContentStatusText" Text="" FontSize="13" Foreground="#9CA3AF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+
+                    <!-- Tracks List (Virtualized + DragDrop + ContextMenu) -->
+                    <ListBox x:Name="TracksListBox"
+                             Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource TrackItemStyle}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.ScrollChanged="TracksListBox_ScrollChanged"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             AllowDrop="True"
+                             PreviewMouseLeftButtonDown="TracksListBox_PreviewMouseLeftButtonDown"
+                             MouseMove="TracksListBox_MouseMove"
+                             Drop="TracksListBox_Drop"
+                             ContextMenuOpening="TracksListBox_ContextMenuOpening"
+                             MouseDoubleClick="TracksListBox_MouseDoubleClick">
+                        <ListBox.ContextMenu>
+                            <ContextMenu Background="#1B1F2B" Foreground="#F3F4F6" BorderBrush="#2A3040">
+                                <MenuItem Header="⏭ Играть следующим" Click="ContextPlayNext_Click" />
+                                <MenuItem x:Name="ContextAddPlaylistMenu" Header="➕ Добавить в плейлист" />
+                                <MenuItem Header="🎤 Все треки артиста" Click="ContextArtistTracks_Click" />
+                                <Separator />
+                                <MenuItem Header="📋 Копировать название" Click="ContextCopyTitle_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="52" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border CornerRadius="6" Background="#1E2433" Width="40" Height="40" ClipToBounds="True" HorizontalAlignment="Left">
+                                        <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" Margin="8,0,12,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="460" />
+                                            <Border Background="{DynamicResource BgHoverBrush}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="{Binding IsExplicit, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="E" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Content="♥" Style="{StaticResource FlatButton}"
+                                            Padding="8,4" FontSize="13" ToolTip="Добавить / удалить из Моей музыки"
+                                            Tag="{Binding}" Click="TrackToggleAdd_Click" />
+
+                                    <Button Grid.Column="3" Content="{Binding DownloadIcon}" Style="{StaticResource FlatButton}"
+                                            Padding="8,4" FontSize="13" ToolTip="{Binding DownloadTooltip}"
+                                            Tag="{Binding}" Click="TrackDownload_Click">
+                                        <Button.Foreground>
+                                            <SolidColorBrush Color="#34D399" />
+                                        </Button.Foreground>
+                                    </Button>
+
+                                    <TextBlock Grid.Column="4" Text="{Binding Duration}" FontSize="12" Foreground="#9CA3AF"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,4,0" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Playlists Grid -->
+                    <ScrollViewer x:Name="PlaylistsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                                  Background="{DynamicResource BgPrimaryBrush}" Panel.ZIndex="2">
+                        <ItemsControl x:Name="PlaylistsItems">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource FlatButton}" Padding="0" Margin="0,0,14,14"
+                                            Tag="{Binding}" Click="PlaylistCard_Click">
+                                        <Border Width="168" Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="10"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                            <StackPanel>
+                                                <Border Width="146" Height="146" CornerRadius="8" Background="{DynamicResource BgHoverBrush}" ClipToBounds="True">
+                                                    <Image Source="{Binding CoverUrl}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" Margin="0,8,0,2" />
+                                                <TextBlock Text="{Binding Count, StringFormat='{}{0} треков'}" FontSize="11.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Lyrics View -->
+                    <ScrollViewer x:Name="LyricsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <Border Background="#141720" CornerRadius="12" Padding="24" BorderBrush="#222736" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock x:Name="LyricsHeader" Text="Текст песни" FontSize="18" FontWeight="Bold" Margin="0,0,0,14" />
+                                <TextBlock x:Name="LyricsBody" Text="Включите трек, чтобы увидеть текст."
+                                           FontSize="15" LineHeight="26" Foreground="#D1D5DB" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+
+                    <!-- Equalizer View -->
+                    <ScrollViewer x:Name="EqualizerView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Background="#141720" CornerRadius="12" Padding="20" BorderBrush="#222736" BorderThickness="1" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,16">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox x:Name="EqEnabledCheck" Content="Включить 10-полосный эквалайзер"
+                                                      Foreground="#F3F4F6" FontSize="14" FontWeight="SemiBold"
+                                                      Checked="EqSettingsChanged" Unchecked="EqSettingsChanged" />
+                                            <CheckBox x:Name="NormalizeCheck" Content="Нормализация громкости (анти-перепады)"
+                                                      Foreground="#F3F4F6" FontSize="14" Margin="24,0,0,0"
+                                                      Checked="EqSettingsChanged" Unchecked="EqSettingsChanged" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="EqPresetCombo" Width="170" HorizontalAlignment="Right"
+                                                  SelectionChanged="EqPresetCombo_SelectionChanged" />
+                                    </Grid>
+
+                                    <UniformGrid x:Name="EqBandsGrid" Columns="10" Height="210" Margin="0,6,0,6" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="#141720" CornerRadius="12" Padding="20" BorderBrush="#222736" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock x:Name="CrossfadeLabel" Text="Плавный переход (Crossfade): 2.0 сек"
+                                               FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                    <Slider x:Name="CrossfadeSlider" Minimum="0" Maximum="8" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource ModernSlider}" ValueChanged="CrossfadeSlider_ValueChanged" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Stats View -->
+                    <ScrollViewer x:Name="StatsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <UniformGrid Columns="2" Margin="0,0,0,14">
+                                <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,7,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Время прослушивания" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="StatsTotalTimeText" Text="0 ч 0 мин" FontSize="24" FontWeight="Bold" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="7,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Всего запущено треков" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="StatsTotalPlaysText" Text="0" FontSize="24" FontWeight="Bold" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <UniformGrid Columns="2" Margin="0,0,0,14">
+                                <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,7,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Топ-10 треков" FontSize="15" FontWeight="Bold" Margin="0,0,0,10" />
+                                        <ItemsControl x:Name="StatsTopTracksList" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="7,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Топ-10 исполнителей" FontSize="15" FontWeight="Bold" Margin="0,0,0,10" />
+                                        <ItemsControl x:Name="StatsTopArtistsList" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Button Content="Сбросить статистику" Style="{StaticResource FlatButton}"
+                                    Background="{DynamicResource BgCardBrush}" HorizontalAlignment="Left"
+                                    Click="ResetStats_Click" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Settings View (Tabbed) -->
+                    <Grid x:Name="SettingsView" Visibility="Collapsed" Background="{DynamicResource BgPrimaryBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <RadioButton x:Name="SettingsTabGeneral" Content="🎮 Общие и игры" Style="{StaticResource NavButton}"
+                                         IsChecked="True" Margin="0,0,6,0" Checked="SettingsTab_Checked" />
+                            <RadioButton x:Name="SettingsTabDownloads" Content="💾 Скачивание и кэш" Style="{StaticResource NavButton}"
+                                         Margin="0,0,6,0" Checked="SettingsTab_Checked" />
+                            <RadioButton x:Name="SettingsTabHotkeys" Content="⌨ Горячие клавиши" Style="{StaticResource NavButton}"
+                                         Checked="SettingsTab_Checked" />
+                        </StackPanel>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <!-- Tab 1: General & Gaming -->
+                                <StackPanel x:Name="SettingsGeneralPanel">
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Внешний вид и игровой режим" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                <TextBlock Text="Тема оформления:" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13.5" />
+                                                <ComboBox x:Name="ThemeCombo" Width="150" SelectionChanged="ThemeCombo_SelectionChanged">
+                                                    <ComboBoxItem Content="Тёмная" Tag="Dark" />
+                                                    <ComboBoxItem Content="Светлая" Tag="Light" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <CheckBox x:Name="GameModeCheck" Content="Игровой режим (очищать кэш обложек и сжимать ОЗУ при сворачивании)"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                            <CheckBox x:Name="MinimizeTrayCheck" Content="Сворачивать в системный трей вместо закрытия"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                            <CheckBox x:Name="MiniOverlayCheck" Content="Показывать мини-оверлей поверх игр (HUD)"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="OverlayCheck_Changed" Unchecked="OverlayCheck_Changed" />
+                                            <CheckBox x:Name="OverlayClickThroughCheck" Content="Прозрачность кликов оверлея (клики проходят сквозь него в игру)"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Checked="OverlayCheck_Changed" Unchecked="OverlayCheck_Changed" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="Интеграции" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <CheckBox x:Name="DiscordRpcCheck" Content="Показывать текущий трек в Discord Rich Presence"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                            <CheckBox x:Name="BroadcastCheck" Content="Транслировать музыку в статус профиля ВКонтакте"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Tab 2: Downloads & Cache -->
+                                <StackPanel x:Name="SettingsDownloadsPanel" Visibility="Collapsed">
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Папка и параметры скачивания" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <TextBlock Text="Папка для скачивания по умолчанию:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                            <Grid Margin="0,0,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="DownloadFolderBox" Style="{StaticResource ModernTextBox}" IsReadOnly="True" Margin="0,0,8,0" />
+                                                <Button Grid.Column="1" Content="Выбрать папку…" Style="{StaticResource AccentButton}"
+                                                        Padding="14,8" Margin="0,0,8,0" Click="BrowseDownloadFolder_Click" />
+                                                <Button Grid.Column="2" Content="Открыть" Style="{StaticResource FlatButton}"
+                                                        Background="{DynamicResource BgHoverBrush}" Padding="14,8" Click="OpenDownloadFolder_Click" />
+                                            </Grid>
+
+                                            <CheckBox x:Name="AskFolderCheck" Content="Спрашивать папку каждый раз при скачивании трека или плейлиста"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                            <CheckBox x:Name="EmbedTagsCheck" Content="Сохранять название, артиста и обложку в ID3-теги MP3"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="Офлайн-кэш воспроизведения" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <CheckBox x:Name="CacheEnabledCheck" Content="Автоматически кэшировать прослушанные треки для быстрого повтора"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                                <TextBlock Text="Максимальный размер кэша:" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13" />
+                                                <ComboBox x:Name="CacheLimitCombo" Width="130" SelectionChanged="CacheLimitCombo_SelectionChanged">
+                                                    <ComboBoxItem Content="256 МБ" Tag="256" />
+                                                    <ComboBoxItem Content="512 МБ" Tag="512" />
+                                                    <ComboBoxItem Content="1 ГБ" Tag="1024" />
+                                                    <ComboBoxItem Content="2 ГБ" Tag="2048" />
+                                                    <ComboBoxItem Content="4 ГБ" Tag="4096" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="CacheSizeText" Text="Занято кэшем: 0 МБ" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,14,0" />
+                                                <Button Content="Очистить кэш" Style="{StaticResource FlatButton}" Background="{DynamicResource BgHoverBrush}"
+                                                        Click="ClearCache_Click" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Tab 3: Hotkeys -->
+                                <Border x:Name="SettingsHotkeysPanel" Visibility="Collapsed"
+                                        Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="Глобальные горячие клавиши (работают в играх)" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" />
+                                        <TextBlock Text="Нажми на кнопку справа от действия и задай любую свою комбинацию клавиш."
+                                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                                        <ItemsControl x:Name="HotkeysEditorList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Label}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        <Button Grid.Column="1" Content="{Binding DisplayText}"
+                                                                Style="{StaticResource FlatButton}" Background="{DynamicResource BgHoverBrush}"
+                                                                MinWidth="140" Padding="12,6"
+                                                                Tag="{Binding}" Click="RebindHotkey_Click" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Active Download Bar -->
+        <Border x:Name="DownloadBar" Grid.Row="1" Visibility="Collapsed"
+                Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0" Padding="18,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="DownloadStatusText" Text="Скачивание..." FontSize="12.5"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                <ProgressBar x:Name="DownloadProgressBar" Grid.Column="1" Height="6" Minimum="0" Maximum="100" Value="0"
+                             VerticalAlignment="Center" Background="{DynamicResource BgHoverBrush}"
+                             Foreground="{DynamicResource DynamicAccentBrush}" BorderThickness="0" Margin="0,0,12,0" />
+                <Button x:Name="DownloadPauseBtn" Grid.Column="2" Content="⏸ Пауза" Style="{StaticResource FlatButton}"
+                        Padding="10,4" Margin="0,0,6,0" Click="DownloadPause_Click" />
+                <Button Grid.Column="3" Content="✕ Отмена" Style="{StaticResource FlatButton}"
+                        Foreground="#EF4444" Padding="10,4" Click="DownloadCancel_Click" />
+            </Grid>
+        </Border>
+
+        <!-- Bottom Player Bar -->
+        <Border Grid.Row="2" Background="{DynamicResource BgSecondaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="18,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="290" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="240" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Current Track -->
+                <Grid Grid.Column="0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="54" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="52" Height="52" CornerRadius="8" Background="#1E2433" ClipToBounds="True">
+                        <Border.Effect>
+                            <DropShadowEffect x:Name="CoverGlow" Color="#3B82F6" BlurRadius="18" ShadowDepth="0" Opacity="0.45" />
+                        </Border.Effect>
+                        <Image x:Name="PlayerCover" Stretch="UniformToFill" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="PlayerTitle" Text="Выберите трек" FontSize="13.5" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="PlayerArtist" Text="VK Music" FontSize="12" Foreground="#9CA3AF"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PlayerLikeBtn" Content="♥" Style="{StaticResource FlatButton}" Padding="6,5"
+                                ToolTip="Добавить / удалить" Click="PlayerLike_Click" />
+                        <Button Content="⧉" Style="{StaticResource FlatButton}" Padding="6,5"
+                                ToolTip="Мини-оверлей для игр" Click="ToggleOverlay_Click" />
+                        <Button Content="⛶" Style="{StaticResource FlatButton}" Padding="6,5"
+                                ToolTip="Режим На весь экран / Второй монитор" Click="ToggleAmbient_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Center: Playback Controls + Seek -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
+                        <Button x:Name="ShuffleBtn" Content="🔀" Style="{StaticResource FlatButton}" Padding="9,5"
+                                ToolTip="Перемешать" Click="Shuffle_Click" />
+                        <Button Content="⏮" Style="{StaticResource FlatButton}" Padding="10,5" FontSize="15"
+                                Click="Prev_Click" />
+                        <Button x:Name="PlayPauseBtn" Content="▶" Style="{StaticResource AccentButton}"
+                                Width="36" Height="36" Padding="0" Margin="6,0"
+                                Click="PlayPause_Click" />
+                        <Button Content="⏭" Style="{StaticResource FlatButton}" Padding="10,5" FontSize="15"
+                                Click="Next_Click" />
+                        <Button x:Name="RepeatBtn" Content="🔁" Style="{StaticResource FlatButton}" Padding="9,5"
+                                ToolTip="Повтор" Click="Repeat_Click" />
+                    </StackPanel>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="42" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="42" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CurrentTimeText" Text="0:00" FontSize="11" Foreground="#9CA3AF"
+                                   VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
+                        <Slider x:Name="SeekSlider" Grid.Column="1" Minimum="0" Maximum="100"
+                                Style="{StaticResource ModernSlider}"
+                                PreviewMouseLeftButtonDown="SeekSlider_DragStart"
+                                PreviewMouseLeftButtonUp="SeekSlider_DragEnd" />
+                        <TextBlock x:Name="TotalTimeText" Text="0:00" FontSize="11" Foreground="#9CA3AF"
+                                   Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
+                </StackPanel>
+
+                <!-- Right: Visualizer + Volume -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <UniformGrid x:Name="BottomSpectrumGrid" Columns="16" Width="76" Height="22" Margin="0,0,10,0"
+                                 VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <Button x:Name="MuteBtn" Content="🔊" Style="{StaticResource FlatButton}" Padding="7,5"
+                            Click="Mute_Click" />
+                    <Slider x:Name="VolumeSlider" Width="110" Minimum="0" Maximum="100" Value="70"
+                            Style="{StaticResource ModernSlider}" Margin="4,0,6,0"
+                            PreviewMouseWheel="VolumeSlider_MouseWheel"
+                            ValueChanged="VolumeSlider_ValueChanged" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,146 @@
+<Window x:Class="VkMusic.Desktop.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VK Music — Вход"
+        Icon="/Assets/app.ico"
+        Width="500" Height="640"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#0D0F14"
+        Foreground="#F3F4F6">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="VK Music" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+            <TextBlock Text="Токены шифруются локально (Windows DPAPI). Никаких сторонних серверов."
+                       FontSize="12" Foreground="#9CA3AF" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Saved Accounts -->
+        <StackPanel Grid.Row="1" x:Name="SavedSection" Visibility="Collapsed" Margin="0,0,0,12">
+            <TextBlock Text="Сохранённые аккаунты" FontSize="12.5" FontWeight="SemiBold"
+                       Foreground="#9CA3AF" Margin="0,0,0,6" />
+            <ItemsControl x:Name="SavedAccountsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#161922" CornerRadius="10" Padding="10,8" Margin="0,0,0,6"
+                                BorderBrush="#2A3040" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" FontSize="13.5" />
+                                    <TextBlock Text="{Binding UserId, StringFormat='ID: {0}'}" FontSize="11" Foreground="#9CA3AF" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Войти" Style="{StaticResource AccentButton}"
+                                        Padding="12,5" Margin="0,0,6,0"
+                                        Tag="{Binding}" Click="SavedAccountLogin_Click" />
+                                <Button Grid.Column="2" Content="✕" Style="{StaticResource FlatButton}"
+                                        Padding="7,5" Foreground="#EF4444"
+                                        Tag="{Binding}" Click="SavedAccountDelete_Click" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Auth Mode Tabs -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <UniformGrid Columns="3" Margin="0,0,0,12">
+                <RadioButton x:Name="TabQr" Content="QR-код" Style="{StaticResource NavButton}"
+                             IsChecked="True" Margin="0,0,4,0" Checked="AuthTab_Checked" />
+                <RadioButton x:Name="TabPass" Content="Логин и пароль" Style="{StaticResource NavButton}"
+                             Margin="2,0,2,0" Checked="AuthTab_Checked" />
+                <RadioButton x:Name="TabToken" Content="Токен" Style="{StaticResource NavButton}"
+                             Margin="4,0,0,0" Checked="AuthTab_Checked" />
+            </UniformGrid>
+
+            <!-- QR Panel -->
+            <Border x:Name="QrPanel" Grid.Row="1" Background="#161922" CornerRadius="12" Padding="18"
+                    BorderBrush="#2A3040" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="Отсканируйте QR-код в приложении VK" FontSize="14.5" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Margin="0,0,0,4" />
+                    <TextBlock Text="Камера в приложении VK → Наведите на код → Подтвердите вход"
+                               FontSize="12" Foreground="#9CA3AF" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                    <Border Background="#FFFFFF" CornerRadius="12" Padding="10" Width="210" Height="210"
+                            HorizontalAlignment="Center">
+                        <Image x:Name="QrImage" Stretch="Uniform" />
+                    </Border>
+                    <TextBlock x:Name="QrStatusText" Text="Генерация QR-кода..." FontSize="12" Foreground="#60A5FA"
+                               HorizontalAlignment="Center" Margin="0,12,0,10" />
+                    <Button Content="↻ Обновить QR-код" Style="{StaticResource FlatButton}" Background="#242938"
+                            HorizontalAlignment="Center" Click="RefreshQr_Click" />
+                </StackPanel>
+            </Border>
+
+            <!-- Password Panel -->
+            <Border x:Name="PasswordPanel" Grid.Row="1" Visibility="Collapsed"
+                    Background="#161922" CornerRadius="12" Padding="18"
+                    BorderBrush="#2A3040" BorderThickness="1">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Телефон или Email" FontSize="12.5" Foreground="#9CA3AF" Margin="0,0,0,6" />
+                    <TextBox x:Name="LoginInput" Style="{StaticResource ModernTextBox}" Margin="0,0,0,12" MinHeight="40" />
+
+                    <TextBlock Text="Пароль" FontSize="12.5" Foreground="#9CA3AF" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="PasswordInput" Background="#1E2330" Foreground="#FFFFFF" CaretBrush="#FFFFFF"
+                                 BorderBrush="#374151" BorderThickness="1" Padding="10,7" FontSize="14"
+                                 VerticalContentAlignment="Center"
+                                 Margin="0,0,0,14" MinHeight="40" />
+
+                    <!-- 2FA Panel (shown when VK requests SMS/Push/Codegen) -->
+                    <StackPanel x:Name="TwoFactorPanel" Visibility="Collapsed" Margin="0,0,0,14">
+                        <TextBlock x:Name="TwoFactorPrompt" Text="Введите код подтверждения:" FontSize="12.5"
+                                   Foreground="#60A5FA" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TwoFactorInput" Style="{StaticResource ModernTextBox}" MinHeight="40" />
+                            <Button Grid.Column="1" Content="Подтвердить" Style="{StaticResource AccentButton}"
+                                    Margin="8,0,0,0" Click="SubmitTwoFactor_Click" />
+                        </Grid>
+                    </StackPanel>
+
+                    <Button x:Name="PasswordLoginBtn" Content="Войти" Style="{StaticResource AccentButton}"
+                            Height="40" Click="PasswordLogin_Click" />
+                </StackPanel>
+            </Border>
+
+            <!-- Token Panel -->
+            <Border x:Name="TokenPanel" Grid.Row="1" Visibility="Collapsed"
+                    Background="#161922" CornerRadius="12" Padding="18"
+                    BorderBrush="#2A3040" BorderThickness="1">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Вставьте access_token или URL с токеном" FontSize="13.5" FontWeight="SemiBold"
+                               Margin="0,0,0,8" />
+                    <TextBox x:Name="TokenInput" Style="{StaticResource ModernTextBox}" Height="40" Margin="0,0,0,12" />
+                    <Button Content="Войти по токену" Style="{StaticResource AccentButton}" Height="40"
+                            Click="TokenLogin_Click" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Error / Status -->
+        <TextBlock x:Name="StatusText" Grid.Row="3" Margin="0,12,0,0" FontSize="12.5"
+                   Foreground="#F87171" TextWrapping="Wrap" />
+    </Grid>
+</Window>
