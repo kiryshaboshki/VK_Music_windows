@@ -33,8 +33,8 @@ public sealed class SettingsService
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (loaded is not null)
                 {
-                    if (loaded.EqualizerBands.Length != 10)
-                        loaded.EqualizerBands = new float[10];
+                    if (loaded.EqualizerBands.Length != 24)
+                        loaded.EqualizerBands = new float[24];
 
                     // Migrate conflicting Ctrl+Alt+Arrow hotkeys to Ctrl+Alt+[/]/=/−
                     if (loaded.Hotkeys.TryGetValue("VolumeUp", out var vu) && vu.VirtualKey == 0x26)

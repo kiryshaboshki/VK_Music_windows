@@ -37,6 +37,32 @@ public sealed class TrackItemViewModel : INotifyPropertyChanged
     public string DownloadIcon => _isDownloaded ? "✓" : "⬇";
     public string DownloadTooltip => _isDownloaded ? "Уже скачано на диск" : "Скачать трек";
 
+    public bool IsAdded
+    {
+        get => Track.IsAdded;
+        set
+        {
+            if (Track.IsAdded == value) return;
+            Track.IsAdded = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LikeColor));
+            OnPropertyChanged(nameof(LikeTooltip));
+        }
+    }
+
+    public System.Windows.Media.SolidColorBrush LikeColor => Track.IsAdded
+        ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44))
+        : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x9C, 0xA3, 0xAF));
+
+    public string LikeTooltip => Track.IsAdded ? "Удалить из Моей музыки (Избранного)" : "Добавить в Мою музыку (Избранное)";
+
+    public void RefreshAddedState()
+    {
+        OnPropertyChanged(nameof(IsAdded));
+        OnPropertyChanged(nameof(LikeColor));
+        OnPropertyChanged(nameof(LikeTooltip));
+    }
+
     public bool IsPlayingNow
     {
         get => _isPlayingNow;

@@ -40,7 +40,7 @@ public partial class MainWindow : Window
     private readonly SmtcService _smtc;
 
     private readonly ObservableCollection<TrackItemViewModel> _displayedTracks = [];
-    private readonly Slider[] _eqSliders = new Slider[10];
+    private readonly Slider[] _eqSliders = new Slider[24];
     private readonly Border[] _bottomSpectrumBars = new Border[16];
     private readonly float[] _spectrumBuffer = new float[16];
     private readonly DispatcherTimer _ramTimer;
@@ -239,11 +239,11 @@ public partial class MainWindow : Window
 
     private void BuildEqualizerUi()
     {
-        string[] labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
-        for (int i = 0; i < 10; i++)
+        var labels = EqualizerPresets.Labels;
+        for (int i = 0; i < 24; i++)
         {
             int idx = i;
-            var panel = new Grid { Margin = new Thickness(4, 0, 4, 0) };
+            var panel = new Grid { Margin = new Thickness(1, 0, 1, 0) };
             panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -268,10 +268,10 @@ public partial class MainWindow : Window
             var lbl = new TextBlock
             {
                 Text = labels[i],
-                FontSize = 11,
+                FontSize = 9.5,
                 Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                Margin = new Thickness(0, 8, 0, 0)
+                Margin = new Thickness(0, 6, 0, 0)
             };
 
             Grid.SetRow(slider, 0);
@@ -515,7 +515,7 @@ public partial class MainWindow : Window
             case "Mix":
                 SectionTitle.Text = "Микс дня";
                 _hasMoreTracks = false;
-                await LoadTracksAsync(() => _vk.GetStreamMixAudiosAsync("common", 50), ct);
+                await LoadTracksAsync(() => _vk.GetStreamMixAudiosAsync("common", 80), ct);
                 break;
             case "Search":
                 SectionTitle.Text = string.IsNullOrWhiteSpace(SearchBox.Text)
@@ -846,6 +846,18 @@ public partial class MainWindow : Window
     private async void TracksListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (TracksListBox.SelectedItem is not TrackItemViewModel vm) return;
+        await PlayTrackFromViewModelAsync(vm);
+    }
+
+    private async void TrackPlay_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not TrackItemViewModel vm) return;
+        TracksListBox.SelectedItem = vm;
+        await PlayTrackFromViewModelAsync(vm);
+    }
+
+    private async Task PlayTrackFromViewModelAsync(TrackItemViewModel vm)
+    {
         if (_currentSection == "Queue")
             await _queue.PlayIndexAsync(vm.Index);
         else
@@ -881,9 +893,24 @@ public partial class MainWindow : Window
         try
         {
             if (track.IsAdded)
+            {
                 await _vk.DeleteTrackAsync(track);
+                ShowGamingToast("💔", "Удалено из Моей музыки", track.Title);
+            }
             else
+            {
                 await _vk.AddTrackAsync(track);
+                ShowGamingToast("♥", "Добавлено в Мою музыку", track.Title);
+            }
+
+            foreach (var item in _displayedTracks)
+            {
+                if (item.Track.FullId == track.FullId)
+                {
+                    item.Track.IsAdded = track.IsAdded;
+                    item.RefreshAddedState();
+                }
+            }
             UpdateLikeButton();
         }
         catch (Exception ex)
@@ -1210,10 +1237,10 @@ public partial class MainWindow : Window
         if (!EqualizerPresets.Presets.TryGetValue(preset, out var bands)) return;
 
         _settings.Current.EqualizerPreset = preset;
-        Array.Copy(bands, _settings.Current.EqualizerBands, 10);
+        Array.Copy(bands, _settings.Current.EqualizerBands, 24);
 
         _suppressEqEvents = true;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 24; i++)
             _eqSliders[i].Value = bands[i];
         _suppressEqEvents = false;
 
@@ -1451,6 +1478,18 @@ public partial class MainWindow : Window
 
         if (ownPlaylists.Count == 0)
             ContextAddPlaylistMenu.Items.Add(new MenuItem { Header = "(Нет своих плейлистов)", IsEnabled = false });
+    }
+
+    private async void ContextPlayNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (TracksListBox.SelectedItem is not TrackItemViewModel vm) return;
+        await PlayTrackFromViewModelAsync(vm);
+    }
+
+    private async void ContextToggleLike_Click(object sender, RoutedEventArgs e)
+    {
+        if (TracksListBox.SelectedItem is not TrackItemViewModel vm) return;
+        await ToggleTrackLibraryAsync(vm.Track);
     }
 
     private void ContextPlayNext_Click(object sender, RoutedEventArgs e)

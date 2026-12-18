@@ -25,7 +25,7 @@ public sealed class AppSettings
     public bool NormalizeVolume { get; set; } = true;
     public bool EqualizerEnabled { get; set; }
     public string EqualizerPreset { get; set; } = "Flat";
-    public float[] EqualizerBands { get; set; } = new float[10];
+    public float[] EqualizerBands { get; set; } = new float[24];
 
     public bool CacheEnabled { get; set; } = true;
     public int MaxCacheSizeMb { get; set; } = 1024;

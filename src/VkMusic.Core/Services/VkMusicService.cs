@@ -22,6 +22,7 @@ public sealed class VkMusicService
     private readonly IDeviceIdStore _deviceIdStore;
     private readonly SecureTokenStore _tokenStore;
     private readonly IAuthCategory _authCategory;
+    private readonly HashSet<string> _myTrackIds = new(StringComparer.Ordinal);
 
     public bool IsAuthenticated { get; private set; }
     public AccountInfo? CurrentAccount { get; private set; }
@@ -168,7 +169,10 @@ public sealed class VkMusicService
             parameters.Add("owner_id", CurrentAccount.UserId);
 
         var json = await InvokeWithRetryAsync("audio.get", parameters);
-        return ParseTrackList(json, defaultIsAdded: true);
+        var tracks = ParseTrackList(json, defaultIsAdded: true);
+        foreach (var t in tracks)
+            _myTrackIds.Add(t.FullId);
+        return tracks;
     }
 
     private async Task<string> InvokeWithRetryAsync(string method, VkParameters parameters, int maxAttempts = 2)
@@ -195,20 +199,41 @@ public sealed class VkMusicService
         if (CurrentAccount is null)
             return [];
 
-        var parameters = new VkParameters
+        try
+        {
+            var parameters = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "owner_id", CurrentAccount.UserId },
+                { "count", count },
+                { "offset", offset }
+            };
+
+            var json = await InvokeWithRetryAsync("audio.getPlaylists", parameters);
+            var root = JObject.Parse(json);
+            if (root["items"] is JArray items)
+                return ParsePlaylistArray(items);
+        }
+        catch
+        {
+            // Fallback for web tokens where audio.getPlaylists returns Invalid request
+        }
+
+        var catParams = new VkParameters
         {
             { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
-            { "owner_id", CurrentAccount.UserId },
-            { "count", count },
-            { "offset", offset }
+            { "extended", 1 }
         };
+        var catJson = await InvokeWithRetryAsync("catalog.getAudio", catParams);
+        var catRoot = JObject.Parse(catJson);
+        if (catRoot["playlists"] is JArray catPlaylists)
+            return ParsePlaylistArray(catPlaylists);
 
-        var json = await _invoke.InvokeAsync("audio.getPlaylists", parameters);
-        var root = JObject.Parse(json);
-        var items = root["items"] as JArray;
-        if (items is null)
-            return [];
+        return [];
+    }
 
+    private static List<Playlist> ParsePlaylistArray(JArray items)
+    {
         var result = new List<Playlist>(items.Count);
         foreach (var item in items)
         {
@@ -261,59 +286,134 @@ public sealed class VkMusicService
         if (string.IsNullOrWhiteSpace(query))
             return [];
 
-        var parameters = new VkParameters
+        try
         {
-            { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
-            { "q", query.Trim() },
-            { "auto_complete", 1 },
-            { "sort", 2 },
-            { "count", count },
-            { "offset", offset }
-        };
+            var parameters = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "q", query.Trim() },
+                { "auto_complete", 1 },
+                { "sort", 2 },
+                { "count", count },
+                { "offset", offset }
+            };
 
-        var json = await _invoke.InvokeAsync("audio.search", parameters);
-        return ParseTrackList(json, defaultIsAdded: false);
+            var json = await InvokeWithRetryAsync("audio.search", parameters);
+            return ParseTrackList(json, defaultIsAdded: false);
+        }
+        catch
+        {
+            var catParams = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "query", query.Trim() },
+                { "extended", 1 }
+            };
+            var catJson = await InvokeWithRetryAsync("catalog.getAudioSearch", catParams);
+            return ParseTrackList(catJson, defaultIsAdded: false);
+        }
     }
 
     public async Task<List<Track>> GetRecommendationsAsync(int count = 60, int offset = 0)
     {
-        var parameters = new VkParameters
+        try
         {
-            { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
-            { "count", count },
-            { "offset", offset },
-            { "shuffle", 1 }
-        };
+            var parameters = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "count", count },
+                { "offset", offset },
+                { "shuffle", 1 }
+            };
 
-        var json = await _invoke.InvokeAsync("audio.getRecommendations", parameters);
-        return ParseTrackList(json, defaultIsAdded: false);
+            var json = await InvokeWithRetryAsync("audio.getRecommendations", parameters);
+            return ParseTrackList(json, defaultIsAdded: false);
+        }
+        catch
+        {
+            var catParams = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "extended", 1 }
+            };
+            var catJson = await InvokeWithRetryAsync("catalog.getAudio", catParams);
+            return ParseTrackList(catJson, defaultIsAdded: false);
+        }
     }
 
     public async Task<List<Track>> GetPopularAsync(int count = 60, int offset = 0)
     {
-        var parameters = new VkParameters
+        try
         {
-            { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
-            { "count", count },
-            { "offset", offset }
-        };
+            var parameters = new VkParameters
+            {
+                { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
+                { "count", count },
+                { "offset", offset }
+            };
 
-        var json = await _invoke.InvokeAsync("audio.getPopular", parameters);
-        return ParseTrackList(json, defaultIsAdded: false);
+            var json = await InvokeWithRetryAsync("audio.getPopular", parameters);
+            return ParseTrackList(json, defaultIsAdded: false);
+        }
+        catch
+        {
+            return await GetRecommendationsAsync(count, offset);
+        }
     }
 
-    public async Task<List<Track>> GetStreamMixAudiosAsync(string mixId = "common", int count = 40)
+    public async Task<List<Track>> GetStreamMixAudiosAsync(string mixId = "common", int targetCount = 80)
     {
-        var parameters = new VkParameters
-        {
-            { "device_id", await _deviceIdStore.GetDeviceIdAsync() },
-            { "mix_id", mixId },
-            { "count", count },
-            { "append", 0 }
-        };
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<Track>();
+        var deviceId = await _deviceIdStore.GetDeviceIdAsync();
 
-        var json = await _invoke.InvokeAsync("audio.getStreamMixAudios", parameters);
-        return ParseTrackList(json, defaultIsAdded: false);
+        try
+        {
+            for (int round = 0; round < 16 && result.Count < targetCount; round++)
+            {
+                var parameters = new VkParameters
+                {
+                    { "device_id", deviceId },
+                    { "mix_id", mixId },
+                    { "count", 50 },
+                    { "append", round > 0 ? 1 : 0 }
+                };
+
+                var json = await _invoke.InvokeAsync("audio.getStreamMixAudios", parameters);
+                var batch = ParseTrackList(json, defaultIsAdded: false);
+                if (batch.Count == 0)
+                    break;
+
+                int addedThisRound = 0;
+                foreach (var t in batch)
+                {
+                    if (seen.Add(t.FullId))
+                    {
+                        result.Add(t);
+                        addedThisRound++;
+                    }
+                }
+                if (addedThisRound == 0)
+                    break;
+            }
+        }
+        catch { }
+
+        if (result.Count < 40)
+        {
+            try
+            {
+                var recs = await GetRecommendationsAsync(targetCount - result.Count);
+                foreach (var t in recs)
+                {
+                    if (seen.Add(t.FullId))
+                        result.Add(t);
+                }
+            }
+            catch { }
+        }
+
+        return result;
     }
 
     public sealed record LyricsLine(TimeSpan Begin, TimeSpan End, string Text);
@@ -420,6 +520,7 @@ public sealed class VkMusicService
         };
         await _invoke.InvokeAsync("audio.add", parameters);
         track.IsAdded = true;
+        _myTrackIds.Add(track.FullId);
         return true;
     }
 
@@ -432,6 +533,7 @@ public sealed class VkMusicService
         };
         await _invoke.InvokeAsync("audio.delete", parameters);
         track.IsAdded = false;
+        _myTrackIds.Remove(track.FullId);
         return true;
     }
 
@@ -483,7 +585,7 @@ public sealed class VkMusicService
         return amp >= 0 ? rest[..amp] : rest;
     }
 
-    private static List<Track> ParseTrackList(string json, bool defaultIsAdded)
+    private List<Track> ParseTrackList(string json, bool defaultIsAdded)
     {
         JArray? items = null;
         var trimmed = json.TrimStart();
@@ -511,10 +613,14 @@ public sealed class VkMusicService
                 ?? thumb?["photo_68"]?.ToString()
                 ?? coverLarge;
 
+            long id = item["id"]?.Value<long>() ?? 0;
+            long ownerId = item["owner_id"]?.Value<long>() ?? 0;
+            var fullId = $"{ownerId}_{id}";
+
             result.Add(new Track
             {
-                Id = item["id"]?.Value<long>() ?? 0,
-                OwnerId = item["owner_id"]?.Value<long>() ?? 0,
+                Id = id,
+                OwnerId = ownerId,
                 AccessKey = item["access_key"]?.ToString(),
                 Title = item["title"]?.ToString() ?? "Без названия",
                 Artist = item["artist"]?.ToString() ?? "Неизвестный исполнитель",
@@ -525,7 +631,7 @@ public sealed class VkMusicService
                 AlbumId = item["album"]?["id"]?.Value<long>(),
                 LyricsId = item["lyrics_id"]?.Value<long>(),
                 IsExplicit = item["is_explicit"]?.Value<bool>() ?? false,
-                IsAdded = defaultIsAdded
+                IsAdded = defaultIsAdded || _myTrackIds.Contains(fullId)
             });
         }
         return result;

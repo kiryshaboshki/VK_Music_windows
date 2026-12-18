@@ -172,7 +172,9 @@
                              MouseDoubleClick="TracksListBox_MouseDoubleClick">
                         <ListBox.ContextMenu>
                             <ContextMenu Background="#1B1F2B" Foreground="#F3F4F6" BorderBrush="#2A3040">
+                                <MenuItem Header="▶ Включить сейчас" Click="ContextPlayNow_Click" />
                                 <MenuItem Header="⏭ Играть следующим" Click="ContextPlayNext_Click" />
+                                <MenuItem Header="♥ Добавить / удалить из Моей музыки" Click="ContextToggleLike_Click" />
                                 <MenuItem x:Name="ContextAddPlaylistMenu" Header="➕ Добавить в плейлист" />
                                 <MenuItem Header="🎤 Все треки артиста" Click="ContextArtistTracks_Click" />
                                 <Separator />
@@ -183,6 +185,7 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
                                         <ColumnDefinition Width="44" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -190,15 +193,20 @@
                                         <ColumnDefinition Width="52" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border CornerRadius="6" Background="#1E2433" Width="40" Height="40" ClipToBounds="True" HorizontalAlignment="Left">
+                                    <Button Grid.Column="0" Content="▶" Style="{StaticResource FlatButton}"
+                                            Padding="6,4" FontSize="12" ToolTip="Включить трек"
+                                            Foreground="{DynamicResource DynamicAccentBrush}"
+                                            Tag="{Binding}" Click="TrackPlay_Click" />
+
+                                    <Border Grid.Column="1" CornerRadius="6" Background="#1E2433" Width="40" Height="40" ClipToBounds="True" HorizontalAlignment="Left">
                                         <Image Source="{Binding Cover}" Stretch="UniformToFill" />
                                     </Border>
 
-                                    <StackPanel Grid.Column="1" Margin="8,0,12,0" VerticalAlignment="Center">
+                                    <StackPanel Grid.Column="2" Margin="8,0,12,0" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextPrimaryBrush}"
-                                                       TextTrimming="CharacterEllipsis" MaxWidth="460" />
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="440" />
                                             <Border Background="{DynamicResource BgHoverBrush}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0"
                                                     VerticalAlignment="Center"
                                                     Visibility="{Binding IsExplicit, Converter={StaticResource BoolToVis}}">
@@ -209,11 +217,12 @@
                                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                                     </StackPanel>
 
-                                    <Button Grid.Column="2" Content="♥" Style="{StaticResource FlatButton}"
-                                            Padding="8,4" FontSize="13" ToolTip="Добавить / удалить из Моей музыки"
+                                    <Button Grid.Column="3" Content="♥" Style="{StaticResource FlatButton}"
+                                            Padding="8,4" FontSize="13" ToolTip="{Binding LikeTooltip}"
+                                            Foreground="{Binding LikeColor}"
                                             Tag="{Binding}" Click="TrackToggleAdd_Click" />
 
-                                    <Button Grid.Column="3" Content="{Binding DownloadIcon}" Style="{StaticResource FlatButton}"
+                                    <Button Grid.Column="4" Content="{Binding DownloadIcon}" Style="{StaticResource FlatButton}"
                                             Padding="8,4" FontSize="13" ToolTip="{Binding DownloadTooltip}"
                                             Tag="{Binding}" Click="TrackDownload_Click">
                                         <Button.Foreground>
@@ -221,7 +230,7 @@
                                         </Button.Foreground>
                                     </Button>
 
-                                    <TextBlock Grid.Column="4" Text="{Binding Duration}" FontSize="12" Foreground="#9CA3AF"
+                                    <TextBlock Grid.Column="5" Text="{Binding Duration}" FontSize="12" Foreground="#9CA3AF"
                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,4,0" />
                                 </Grid>
                             </DataTemplate>
@@ -278,18 +287,18 @@
                                 <StackPanel>
                                     <Grid Margin="0,0,0,16">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <CheckBox x:Name="EqEnabledCheck" Content="Включить 10-полосный эквалайзер"
-                                                      Foreground="#F3F4F6" FontSize="14" FontWeight="SemiBold"
+                                            <CheckBox x:Name="EqEnabledCheck" Content="Включить 24-полосный эквалайзер"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="SemiBold"
                                                       Checked="EqSettingsChanged" Unchecked="EqSettingsChanged" />
                                             <CheckBox x:Name="NormalizeCheck" Content="Нормализация громкости (анти-перепады)"
-                                                      Foreground="#F3F4F6" FontSize="14" Margin="24,0,0,0"
+                                                      Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" Margin="24,0,0,0"
                                                       Checked="EqSettingsChanged" Unchecked="EqSettingsChanged" />
                                         </StackPanel>
                                         <ComboBox x:Name="EqPresetCombo" Width="170" HorizontalAlignment="Right"
                                                   SelectionChanged="EqPresetCombo_SelectionChanged" />
                                     </Grid>
 
-                                    <UniformGrid x:Name="EqBandsGrid" Columns="10" Height="210" Margin="0,6,0,6" />
+                                    <UniformGrid x:Name="EqBandsGrid" Columns="24" Height="210" Margin="0,6,0,6" />
                                 </StackPanel>
                             </Border>
 

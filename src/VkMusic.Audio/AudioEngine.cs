@@ -108,7 +108,7 @@ public sealed class AudioEngine : IDisposable
     public void UpdateEqualizer(bool enabled, float[] bands)
     {
         _settings.Current.EqualizerEnabled = enabled;
-        Array.Copy(bands, _settings.Current.EqualizerBands, Math.Min(10, bands.Length));
+        Array.Copy(bands, _settings.Current.EqualizerBands, Math.Min(EqualizerSampleProvider.BandCount, bands.Length));
         if (_equalizer is not null)
         {
             _equalizer.Enabled = enabled;
