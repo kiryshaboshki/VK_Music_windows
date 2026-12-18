@@ -1104,13 +1104,16 @@ public partial class MainWindow : Window
                 {
                     _volumeBeforeDuck = VolumeSlider.Value;
                     _isDucked = true;
-                    VolumeSlider.Value = Math.Min(15, VolumeSlider.Value);
+                    double duckTarget = _volumeBeforeDuck > 0
+                        ? Math.Min(15, Math.Max(1, Math.Round(_volumeBeforeDuck * 0.3)))
+                        : 0;
+                    VolumeSlider.Value = duckTarget;
                     ShowGamingToast("🎙", $"Приглушено для войса ({VolumeSlider.Value:0}%)");
                 }
                 else
                 {
                     _isDucked = false;
-                    VolumeSlider.Value = _volumeBeforeDuck > 15 ? _volumeBeforeDuck : 70;
+                    VolumeSlider.Value = _volumeBeforeDuck;
                     ShowGamingToast("🔊", $"Громкость восстановлена: {VolumeSlider.Value:0}%");
                 }
                 break;
