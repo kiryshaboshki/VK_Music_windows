@@ -181,9 +181,9 @@ public sealed class AudioEngine : IDisposable
                 {
                     _fadingDeck?.Dispose();
                     _fadingDeck = _currentDeck;
-                    _mixer?.RemoveMixerInput(_fadingDeck.FadeProvider);
+                    _mixer?.RemoveMixerInput(_fadingDeck.OutputProvider);
                     _fadingDeck.FadeProvider.BeginFadeOut(crossfade * 1000.0);
-                    _mixer?.AddMixerInput(_fadingDeck.FadeProvider);
+                    _mixer?.AddMixerInput(_fadingDeck.OutputProvider);
 
                     newDeck.FadeProvider.BeginFadeIn(crossfade * 1000.0);
                     _ = ScheduleDeckCleanupAsync(_fadingDeck, TimeSpan.FromSeconds(crossfade + 0.3));
@@ -194,13 +194,13 @@ public sealed class AudioEngine : IDisposable
                     _fadingDeck = null;
                     if (_currentDeck is not null)
                     {
-                        _mixer?.RemoveMixerInput(_currentDeck.FadeProvider);
+                        _mixer?.RemoveMixerInput(_currentDeck.OutputProvider);
                         _currentDeck.Dispose();
                     }
                 }
 
                 _currentDeck = newDeck;
-                _mixer!.AddMixerInput(newDeck.FadeProvider);
+                _mixer!.AddMixerInput(newDeck.OutputProvider);
 
                 if (_output!.PlaybackState != PlaybackState.Playing)
                     _output.Play();
@@ -328,7 +328,22 @@ public sealed class AudioEngine : IDisposable
             sample = new WdlResamplingSampleProvider(sample, _mixFormat.SampleRate);
 
         var fade = new FadeInOutSampleProvider(sample, initiallySilent: false);
-        return new ActiveDeck(reader, fade);
+        var eof = new EndOfStreamSampleProvider(fade, OnDeckEndOfStream);
+        return new ActiveDeck(reader, fade, eof);
+    }
+
+    private void OnDeckEndOfStream(EndOfStreamSampleProvider sender)
+    {
+        ActiveDeck? current;
+        lock (_gate)
+        {
+            current = _currentDeck;
+        }
+        if (current is not null && ReferenceEquals(current.OutputProvider, sender) && !_trackEndedFired)
+        {
+            _trackEndedFired = true;
+            _ = Task.Run(() => TrackEnded?.Invoke());
+        }
     }
 
     private async Task ScheduleDeckCleanupAsync(ActiveDeck deck, TimeSpan delay)
@@ -336,7 +351,7 @@ public sealed class AudioEngine : IDisposable
         await Task.Delay(delay);
         lock (_gate)
         {
-            _mixer?.RemoveMixerInput(deck.FadeProvider);
+            _mixer?.RemoveMixerInput(deck.OutputProvider);
             deck.Dispose();
             if (ReferenceEquals(_fadingDeck, deck))
                 _fadingDeck = null;
@@ -385,14 +400,37 @@ public sealed class AudioEngine : IDisposable
         _output?.Dispose();
     }
 
-    private sealed class ActiveDeck(MediaFoundationReader reader, FadeInOutSampleProvider fadeProvider) : IDisposable
+    private sealed class ActiveDeck(
+        MediaFoundationReader reader,
+        FadeInOutSampleProvider fadeProvider,
+        EndOfStreamSampleProvider outputProvider) : IDisposable
     {
         public MediaFoundationReader Reader { get; } = reader;
         public FadeInOutSampleProvider FadeProvider { get; } = fadeProvider;
+        public EndOfStreamSampleProvider OutputProvider { get; } = outputProvider;
 
         public void Dispose()
         {
             try { Reader.Dispose(); } catch { }
+        }
+    }
+
+    private sealed class EndOfStreamSampleProvider(
+        ISampleProvider source,
+        Action<EndOfStreamSampleProvider> onEnded) : ISampleProvider
+    {
+        private bool _ended;
+        public WaveFormat WaveFormat => source.WaveFormat;
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            int read = source.Read(buffer, offset, count);
+            if (read == 0 && !_ended)
+            {
+                _ended = true;
+                onEnded(this);
+            }
+            return read;
         }
     }
 }
