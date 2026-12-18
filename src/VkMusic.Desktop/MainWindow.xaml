@@ -366,6 +366,8 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                             <RadioButton x:Name="SettingsTabGeneral" Content="🎮 Общие и игры" Style="{StaticResource NavButton}"
                                          IsChecked="True" Margin="0,0,6,0" Checked="SettingsTab_Checked" />
+                            <RadioButton x:Name="SettingsTabAppearance" Content="🎨 Внешний вид" Style="{StaticResource NavButton}"
+                                         Margin="0,0,6,0" Checked="SettingsTab_Checked" />
                             <RadioButton x:Name="SettingsTabDownloads" Content="💾 Скачивание и кэш" Style="{StaticResource NavButton}"
                                          Margin="0,0,6,0" Checked="SettingsTab_Checked" />
                             <RadioButton x:Name="SettingsTabHotkeys" Content="⌨ Горячие клавиши" Style="{StaticResource NavButton}"
@@ -378,14 +380,7 @@
                                 <StackPanel x:Name="SettingsGeneralPanel">
                                     <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,14">
                                         <StackPanel>
-                                            <TextBlock Text="Внешний вид и игровой режим" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                                <TextBlock Text="Тема оформления:" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13.5" />
-                                                <ComboBox x:Name="ThemeCombo" Width="150" SelectionChanged="ThemeCombo_SelectionChanged">
-                                                    <ComboBoxItem Content="Тёмная" Tag="Dark" />
-                                                    <ComboBoxItem Content="Светлая" Tag="Light" />
-                                                </ComboBox>
-                                            </StackPanel>
+                                            <TextBlock Text="Игровой режим и поведение" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
                                             <CheckBox x:Name="GameModeCheck" Content="Игровой режим (очищать кэш обложек и сжимать ОЗУ при сворачивании)"
                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
                                             <CheckBox x:Name="MinimizeTrayCheck" Content="Сворачивать в системный трей вместо закрытия"
@@ -404,6 +399,115 @@
                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
                                             <CheckBox x:Name="BroadcastCheck" Content="Транслировать музыку в статус профиля ВКонтакте"
                                                       Foreground="{DynamicResource TextPrimaryBrush}" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Tab 2: Appearance (Theme + RGB Accent) -->
+                                <StackPanel x:Name="SettingsAppearancePanel" Visibility="Collapsed">
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Тема оформления" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Цветовая схема окна:" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13.5" />
+                                                <ComboBox x:Name="ThemeCombo" Width="160" SelectionChanged="ThemeCombo_SelectionChanged">
+                                                    <ComboBoxItem Content="Тёмная" Tag="Dark" />
+                                                    <ComboBoxItem Content="Светлая" Tag="Light" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource BgCardBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="Акцентный цвет (кнопки, ползунки, визуализатор)" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                                            <RadioButton x:Name="AccentAutoRadio" Content="Автоматически подстраивать под обложку трека"
+                                                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" Margin="0,0,0,8"
+                                                         Checked="AccentMode_Changed" />
+                                            <RadioButton x:Name="AccentCustomRadio" Content="Выбрать свой цвет из RGB-спектра"
+                                                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" Margin="0,0,0,14"
+                                                         Checked="AccentMode_Changed" />
+
+                                            <StackPanel x:Name="RgbPickerPanel">
+                                                <!-- Spectrum Hue Bar -->
+                                                <TextBlock Text="Спектр (оттенок):" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                                <Border Height="16" CornerRadius="8" Margin="0,0,0,14">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#FF0000" Offset="0.00" />
+                                                            <GradientStop Color="#FFFF00" Offset="0.17" />
+                                                            <GradientStop Color="#00FF00" Offset="0.33" />
+                                                            <GradientStop Color="#00FFFF" Offset="0.50" />
+                                                            <GradientStop Color="#0000FF" Offset="0.67" />
+                                                            <GradientStop Color="#FF00FF" Offset="0.83" />
+                                                            <GradientStop Color="#FF0000" Offset="1.00" />
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                    <Slider x:Name="HueSlider" Minimum="0" Maximum="360" Background="Transparent"
+                                                            ValueChanged="HueSlider_ValueChanged" />
+                                                </Border>
+
+                                                <!-- R G B Sliders + Preview -->
+                                                <Grid Margin="0,0,0,14">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="90" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <StackPanel Margin="0,0,16,0">
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="26" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="36" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="R" FontWeight="Bold" Foreground="#EF4444" VerticalAlignment="Center" />
+                                                            <Slider x:Name="RedSlider" Grid.Column="1" Minimum="0" Maximum="255" Style="{StaticResource ModernSlider}" ValueChanged="RgbSlider_ValueChanged" />
+                                                            <TextBlock x:Name="RedValText" Grid.Column="2" Text="59" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                                                        </Grid>
+                                                        <Grid Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="26" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="36" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="G" FontWeight="Bold" Foreground="#22C55E" VerticalAlignment="Center" />
+                                                            <Slider x:Name="GreenSlider" Grid.Column="1" Minimum="0" Maximum="255" Style="{StaticResource ModernSlider}" ValueChanged="RgbSlider_ValueChanged" />
+                                                            <TextBlock x:Name="GreenValText" Grid.Column="2" Text="130" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                                                        </Grid>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="26" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="36" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="B" FontWeight="Bold" Foreground="#3B82F6" VerticalAlignment="Center" />
+                                                            <Slider x:Name="BlueSlider" Grid.Column="1" Minimum="0" Maximum="255" Style="{StaticResource ModernSlider}" ValueChanged="RgbSlider_ValueChanged" />
+                                                            <TextBlock x:Name="BlueValText" Grid.Column="2" Text="246" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                                                        </Grid>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <Border x:Name="AccentPreviewBox" Width="56" Height="56" CornerRadius="12"
+                                                                Background="#3B82F6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" />
+                                                        <TextBlock x:Name="AccentHexText" Text="#3B82F6" FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   HorizontalAlignment="Center" Margin="0,6,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <!-- Quick Presets -->
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Быстрые цвета:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,10,0" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#3B82F6" Tag="#3B82F6" Click="AccentPreset_Click" ToolTip="Синий" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#8B5CF6" Tag="#8B5CF6" Click="AccentPreset_Click" ToolTip="Фиолетовый" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#EC4899" Tag="#EC4899" Click="AccentPreset_Click" ToolTip="Розовый" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#EF4444" Tag="#EF4444" Click="AccentPreset_Click" ToolTip="Красный" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#F59E0B" Tag="#F59E0B" Click="AccentPreset_Click" ToolTip="Янтарный" />
+                                                    <Button Width="24" Height="24" Margin="0,0,6,0" Background="#10B981" Tag="#10B981" Click="AccentPreset_Click" ToolTip="Изумрудный" />
+                                                    <Button Width="24" Height="24" Background="#06B6D4" Tag="#06B6D4" Click="AccentPreset_Click" ToolTip="Бирюзовый" />
+                                                </StackPanel>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

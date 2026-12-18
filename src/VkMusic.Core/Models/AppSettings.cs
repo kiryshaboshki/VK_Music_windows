@@ -41,6 +41,8 @@ public sealed class AppSettings
     public bool ShowMiniOverlay { get; set; }
     public bool OverlayClickThrough { get; set; }
     public string Theme { get; set; } = "Dark";
+    public bool DynamicAccentFromCover { get; set; } = true;
+    public string CustomAccentHex { get; set; } = "#3B82F6";
 
     public Dictionary<string, HotkeyBinding> Hotkeys { get; set; } = new()
     {

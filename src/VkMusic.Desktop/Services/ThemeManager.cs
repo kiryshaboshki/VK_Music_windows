@@ -48,6 +48,27 @@ public static partial class ThemeManager
         }
     }
 
+    public static void ApplyAccent(Color color)
+    {
+        var res = System.Windows.Application.Current.Resources;
+        SetBrush(res, "DynamicAccentBrush", color);
+    }
+
+    public static Color ParseHexColor(string? hex)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(hex))
+            {
+                var converted = System.Windows.Media.ColorConverter.ConvertFromString(hex);
+                if (converted is Color c)
+                    return c;
+            }
+        }
+        catch { }
+        return Color.FromRgb(0x3B, 0x82, 0xF6);
+    }
+
     private static void SetBrush(ResourceDictionary res, string key, Color color)
     {
         var brush = new SolidColorBrush(color);

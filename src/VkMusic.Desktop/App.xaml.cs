@@ -43,7 +43,10 @@ public partial class App : System.Windows.Application
         collection.AddTransient<MainWindow>();
 
         _services = collection.BuildServiceProvider();
-        ThemeManager.ApplyTheme(_services.GetRequiredService<SettingsService>().Current.Theme);
+        var appSettings = _services.GetRequiredService<SettingsService>().Current;
+        ThemeManager.ApplyTheme(appSettings.Theme);
+        if (!appSettings.DynamicAccentFromCover)
+            ThemeManager.ApplyAccent(ThemeManager.ParseHexColor(appSettings.CustomAccentHex));
 
         var tokenStore = _services.GetRequiredService<SecureTokenStore>();
         var vkService = _services.GetRequiredService<VkMusicService>();

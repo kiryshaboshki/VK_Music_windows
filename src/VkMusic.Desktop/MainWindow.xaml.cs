@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private bool _isSeeking;
     private bool _isInitializedUi;
     private bool _suppressEqEvents;
+    private bool _suppressAccentEvents;
     private bool _isLoadingMore;
     private bool _hasMoreTracks;
     private bool _isDucked;
@@ -359,6 +360,16 @@ public partial class MainWindow : Window
         }
         if (CacheLimitCombo.SelectedItem is null)
             CacheLimitCombo.SelectedIndex = 2;
+
+        AccentAutoRadio.IsChecked = _settings.Current.DynamicAccentFromCover;
+        AccentCustomRadio.IsChecked = !_settings.Current.DynamicAccentFromCover;
+        RgbPickerPanel.IsEnabled = !_settings.Current.DynamicAccentFromCover;
+        RgbPickerPanel.Opacity = _settings.Current.DynamicAccentFromCover ? 0.5 : 1.0;
+
+        var customColor = ThemeManager.ParseHexColor(_settings.Current.CustomAccentHex);
+        SyncRgbSliders(customColor);
+        if (!_settings.Current.DynamicAccentFromCover)
+            ApplyAccentToWindow(customColor);
 
         UpdatePlaybackModeButtons();
         UpdateCacheSizeText();
@@ -990,9 +1001,10 @@ public partial class MainWindow : Window
         if (track is not null)
             _stats.RecordTrackStarted(track);
 
-        var accent = ImageCacheService.ExtractDominantColor(cover);
-        Resources["DynamicAccentBrush"] = new SolidColorBrush(accent);
-        CoverGlow.Color = accent;
+        var accent = _settings.Current.DynamicAccentFromCover
+            ? ImageCacheService.ExtractDominantColor(cover)
+            : ThemeManager.ParseHexColor(_settings.Current.CustomAccentHex);
+        ApplyAccentToWindow(accent);
 
         _smtc.UpdateTrack(track);
         _discord.UpdatePresence(track, _audio.IsPlaying);
@@ -1271,8 +1283,101 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
         SettingsGeneralPanel.Visibility = SettingsTabGeneral.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        SettingsAppearancePanel.Visibility = SettingsTabAppearance.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsDownloadsPanel.Visibility = SettingsTabDownloads.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsHotkeysPanel.Visibility = SettingsTabHotkeys.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ApplyAccentToWindow(Color accent)
+    {
+        ThemeManager.ApplyAccent(accent);
+        Resources["DynamicAccentBrush"] = new SolidColorBrush(accent);
+        CoverGlow.Color = accent;
+    }
+
+    private void SyncRgbSliders(Color c)
+    {
+        _suppressAccentEvents = true;
+        RedSlider.Value = c.R;
+        GreenSlider.Value = c.G;
+        BlueSlider.Value = c.B;
+        RedValText.Text = c.R.ToString();
+        GreenValText.Text = c.G.ToString();
+        BlueValText.Text = c.B.ToString();
+        AccentPreviewBox.Background = new SolidColorBrush(c);
+        AccentHexText.Text = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        _suppressAccentEvents = false;
+    }
+
+    private void AccentMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_isInitializedUi) return;
+        bool auto = AccentAutoRadio.IsChecked == true;
+        _settings.Current.DynamicAccentFromCover = auto;
+        RgbPickerPanel.IsEnabled = !auto;
+        RgbPickerPanel.Opacity = auto ? 0.5 : 1.0;
+
+        if (auto)
+        {
+            var cover = PlayerCover.Source as System.Windows.Media.Imaging.BitmapImage;
+            ApplyAccentToWindow(ImageCacheService.ExtractDominantColor(cover));
+        }
+        else
+        {
+            ApplyAccentToWindow(ThemeManager.ParseHexColor(_settings.Current.CustomAccentHex));
+        }
+        _settings.Save();
+    }
+
+    private void HueSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_isInitializedUi || _suppressAccentEvents) return;
+        var c = HsvToRgb(e.NewValue, 0.85, 0.96);
+        ApplyCustomColor(c);
+    }
+
+    private void RgbSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_isInitializedUi || _suppressAccentEvents) return;
+        var c = Color.FromRgb((byte)RedSlider.Value, (byte)GreenSlider.Value, (byte)BlueSlider.Value);
+        ApplyCustomColor(c);
+    }
+
+    private void AccentPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string hex) return;
+        AccentCustomRadio.IsChecked = true;
+        ApplyCustomColor(ThemeManager.ParseHexColor(hex));
+    }
+
+    private void ApplyCustomColor(Color c)
+    {
+        var hex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        _settings.Current.DynamicAccentFromCover = false;
+        _settings.Current.CustomAccentHex = hex;
+        AccentCustomRadio.IsChecked = true;
+        RgbPickerPanel.IsEnabled = true;
+        RgbPickerPanel.Opacity = 1.0;
+        SyncRgbSliders(c);
+        ApplyAccentToWindow(c);
+        _settings.Save();
+    }
+
+    private static Color HsvToRgb(double h, double s, double v)
+    {
+        double c = v * s;
+        double x = c * (1 - Math.Abs((h / 60.0) % 2 - 1));
+        double m = v - c;
+        double r = 0, g = 0, b = 0;
+
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+
+        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
     }
 
     private void SettingsCheck_Changed(object sender, RoutedEventArgs e)
