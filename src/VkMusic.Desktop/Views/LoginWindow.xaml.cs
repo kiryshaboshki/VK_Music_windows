@@ -1,7 +1,9 @@
 using System.IO;
+using System.Text;
 using System.Windows;
-using System.Windows.Media.Imaging;
-using QRCoder;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Newtonsoft.Json.Linq;
 using VkMusic.Core.Models;
 using VkMusic.Core.Services;
 
@@ -9,10 +11,14 @@ namespace VkMusic.Desktop.Views;
 
 public partial class LoginWindow : Window
 {
+    private const string VkIdQrUrl =
+        "https://id.vk.ru/qr_auth?scheme=vkcom_dark&app_id=7913379&origin=https%3A%2F%2Fvk.ru";
+
     private readonly VkMusicService _vkService;
     private readonly SecureTokenStore _tokenStore;
-    private CancellationTokenSource? _qrCts;
+    private WebView2? _qrWebView;
     private TaskCompletionSource<string>? _twoFactorTcs;
+    private bool _loginInProgress;
 
     public LoginWindow(VkMusicService vkService, SecureTokenStore tokenStore)
     {
@@ -20,7 +26,7 @@ public partial class LoginWindow : Window
         _tokenStore = tokenStore;
         InitializeComponent();
         LoadSavedAccounts();
-        Loaded += (_, _) => _ = StartQrFlowAsync();
+        Loaded += (_, _) => _ = StartQrWebViewAsync();
     }
 
     private void LoadSavedAccounts()
@@ -42,78 +48,108 @@ public partial class LoginWindow : Window
         StatusText.Text = string.Empty;
 
         if (TabQr.IsChecked == true)
-            _ = StartQrFlowAsync();
+            _ = StartQrWebViewAsync();
         else
-            StopQrFlow();
+            DisposeQrWebView();
     }
 
-    private void RefreshQr_Click(object sender, RoutedEventArgs e) => _ = StartQrFlowAsync();
-
-    private void StopQrFlow()
+    private async Task StartQrWebViewAsync()
     {
-        _qrCts?.Cancel();
-        _qrCts?.Dispose();
-        _qrCts = null;
-    }
-
-    private async Task StartQrFlowAsync()
-    {
-        StopQrFlow();
-        _qrCts = new CancellationTokenSource();
-        var ct = _qrCts.Token;
-
-        QrStatusText.Text = "Генерация QR-кода...";
+        DisposeQrWebView();
+        QrStatusText.Text = "Загрузка официального QR-кода VK ID...";
         StatusText.Text = string.Empty;
 
         try
         {
-            var qr = await _vkService.StartQrAuthAsync();
-            if (ct.IsCancellationRequested) return;
+            _qrWebView = new WebView2();
+            QrWebViewHost.Content = _qrWebView;
 
-            using var gen = new QRCodeGenerator();
-            using var data = gen.CreateQrCode(qr.AuthUrl, QRCodeGenerator.ECCLevel.Q);
-            using var png = new PngByteQRCode(data);
-            var bytes = png.GetGraphic(10);
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "VkMusic", "WebViewQr");
+            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            await _qrWebView.EnsureCoreWebView2Async(env);
 
-            var bmp = new BitmapImage();
-            using (var ms = new MemoryStream(bytes))
-            {
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = ms;
-                bmp.EndInit();
-            }
-            bmp.Freeze();
-            QrImage.Source = bmp;
-            QrStatusText.Text = "Ожидание подтверждения в приложении VK...";
-
-            while (!ct.IsCancellationRequested)
-            {
-                await Task.Delay(2000, ct);
-                var account = await _vkService.PollQrAuthAsync(qr, ct);
-                if (account is not null)
-                {
-                    DialogResult = true;
-                    Close();
-                    return;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelled on tab switch or close
+            _qrWebView.CoreWebView2.WebResourceResponseReceived += CoreWebView2_WebResourceResponseReceived;
+            _qrWebView.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
+            _qrWebView.Source = new Uri(VkIdQrUrl);
+            QrStatusText.Text = "Отсканируй QR-код в приложении VK и нажми «Подтвердить»";
         }
         catch (Exception ex)
         {
-            QrStatusText.Text = "Не удалось загрузить QR-код.";
-            StatusText.Text = $"Ошибка QR-входа: {ex.Message}";
+            DisposeQrWebView();
+            QrStatusText.Text = "WebView2 недоступен.";
+            StatusText.Text = $"Не удалось загрузить QR-окно: {ex.Message}";
         }
+    }
+
+    private async void CoreWebView2_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (_loginInProgress) return;
+        if (e.Uri.Contains("access_token=", StringComparison.OrdinalIgnoreCase))
+        {
+            e.Cancel = true;
+            _loginInProgress = true;
+            var uri = e.Uri;
+            await Dispatcher.InvokeAsync(async () =>
+            {
+                DisposeQrWebView();
+                await TryLoginAsync(() => _vkService.LoginWithTokenAsync(uri));
+            });
+        }
+    }
+
+    private async void CoreWebView2_WebResourceResponseReceived(object? sender, CoreWebView2WebResourceResponseReceivedEventArgs e)
+    {
+        if (_loginInProgress) return;
+        var url = e.Request.Uri;
+        if (!url.Contains("connect_code_auth", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            using var stream = await e.Response.GetContentAsync();
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var json = await reader.ReadToEndAsync();
+            var jo = JObject.Parse(json);
+            var accessToken = jo["data"]?["access_token"]?.ToString();
+            if (!string.IsNullOrEmpty(accessToken))
+            {
+                _loginInProgress = true;
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    DisposeQrWebView();
+                    await TryLoginAsync(() => _vkService.LoginWithTokenAsync(accessToken));
+                });
+            }
+        }
+        catch
+        {
+            // Ignore non-JSON or incomplete responses
+        }
+    }
+
+    private void DisposeQrWebView()
+    {
+        if (_qrWebView is null) return;
+        try
+        {
+            if (_qrWebView.CoreWebView2 is not null)
+            {
+                _qrWebView.CoreWebView2.WebResourceResponseReceived -= CoreWebView2_WebResourceResponseReceived;
+                _qrWebView.CoreWebView2.NavigationStarting -= CoreWebView2_NavigationStarting;
+            }
+            QrWebViewHost.Content = null;
+            _qrWebView.Dispose();
+        }
+        catch { }
+        _qrWebView = null;
     }
 
     private async void SavedAccountLogin_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not AccountInfo account) return;
-        StopQrFlow();
+        DisposeQrWebView();
         await TryLoginAsync(() => _vkService.LoginWithAccountAsync(account));
     }
 
@@ -182,12 +218,13 @@ public partial class LoginWindow : Window
         try
         {
             await loginAction();
-            StopQrFlow();
+            DisposeQrWebView();
             DialogResult = true;
             Close();
         }
         catch (Exception ex)
         {
+            _loginInProgress = false;
             StatusText.Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0xF8, 0x71, 0x71));
             StatusText.Text = $"Ошибка входа: {ex.Message}";
@@ -196,7 +233,7 @@ public partial class LoginWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        StopQrFlow();
+        DisposeQrWebView();
         _twoFactorTcs?.TrySetCanceled();
         base.OnClosed(e);
     }
