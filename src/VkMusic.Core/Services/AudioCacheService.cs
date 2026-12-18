@@ -347,14 +347,15 @@ public sealed partial class AudioCacheService
         var targetDir = Path.Combine(baseFolder, SanitizeFileName(playlistTitle));
         Directory.CreateDirectory(targetDir);
 
+        var snapshot = tracks.ToList();
         int done = 0;
-        foreach (var track in tracks)
+        foreach (var track in snapshot)
         {
             ct.ThrowIfCancellationRequested();
             if (waitIfPausedAsync is not null)
                 await waitIfPausedAsync(ct);
 
-            onProgress?.Invoke(done, tracks.Count, $"{track.Artist} — {track.Title}");
+            onProgress?.Invoke(done, snapshot.Count, $"{track.Artist} — {track.Title}");
             try
             {
                 if (string.IsNullOrEmpty(track.Url))
@@ -369,7 +370,7 @@ public sealed partial class AudioCacheService
             catch { }
 
             done++;
-            onProgress?.Invoke(done, tracks.Count, $"{track.Artist} — {track.Title}");
+            onProgress?.Invoke(done, snapshot.Count, $"{track.Artist} — {track.Title}");
         }
         return done;
     }

@@ -811,9 +811,10 @@ public partial class MainWindow : Window
 
         try
         {
+            var tracksSnapshot = _currentSourceTracks.ToList();
             var count = await _cache.DownloadPlaylistAsync(
                 _openedPlaylist.Title,
-                _currentSourceTracks,
+                tracksSnapshot,
                 targetFolder,
                 t => _vk.RefreshTrackUrlAsync(t),
                 (done, total, currentName) => Dispatcher.Invoke(() =>
